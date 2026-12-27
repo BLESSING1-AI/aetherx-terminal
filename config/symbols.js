@@ -18,7 +18,12 @@ window.APEX_SUPPORTED_SYMBOLS = [
   { symbol: "UK100", name: "FTSE 100", category: "indices" },
   { symbol: "JPN225", name: "Nikkei 225", category: "indices" },
   { symbol: "USOIL", name: "WTI Crude", category: "energy" },
-  { symbol: "UKOIL", name: "Brent Crude", category: "energy" }
+  { symbol: "UKOIL", name: "Brent Crude", category: "energy" },
+  { symbol: "AAPL", name: "Apple", category: "stocks" },
+  { symbol: "MSFT", name: "Microsoft", category: "stocks" },
+  { symbol: "NVDA", name: "NVIDIA", category: "stocks" },
+  { symbol: "TSLA", name: "Tesla", category: "stocks" },
+  { symbol: "AMZN", name: "Amazon", category: "stocks" }
 ];
 window.APEX_SYMBOL_IDS = window.APEX_SUPPORTED_SYMBOLS.map(function (s) { return s.symbol; });
 window.apexIsSupported = function (sym) {
