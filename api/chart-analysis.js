@@ -1,29 +1,8 @@
 /** Chart analysis + multi-strategy signal engine */
 var universe = require("../lib/universe");
 var signalEngine = require("../lib/signal-engine");
-var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
-var YAHOO_MAP = universe.yahooMap();
-var YAHOO_INTERVAL = { M5: "5m", M15: "15m", H1: "60m", H4: "60m", D1: "1d" };
-var YAHOO_RANGE = { M5: "5d", M15: "10d", H1: "1mo", H4: "3mo", D1: "1y" };
-
-async function fetchYahoo(symbol, tf) {
-  var ysym = YAHOO_MAP[symbol];
-  if (!ysym) return { ok: false, error: "NO_MAP" };
-  var url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ysym) + "?interval=" + (YAHOO_INTERVAL[tf] || "60m") + "&range=" + (YAHOO_RANGE[tf] || "1mo");
-  var r = await fetch(url, { headers: { "User-Agent": UA } });
-  if (!r.ok) return { ok: false, error: "YAHOO_HTTP_" + r.status };
-  var j = await r.json();
-  var result = j && j.chart && j.chart.result && j.chart.result[0];
-  if (!result || !result.timestamp) return { ok: false, error: "EMPTY" };
-  var q = result.indicators.quote[0];
-  var candles = [];
-  for (var i = 0; i < result.timestamp.length; i++) {
-    if (q.open[i] == null || q.close[i] == null) continue;
-    candles.push({ time: result.timestamp[i], open: q.open[i], high: q.high[i], low: q.low[i], close: q.close[i] });
-  }
-  if (!candles.length) return { ok: false, error: "NO_BARS" };
-  return { ok: true, candles: candles, source: "yahoo", feed: ysym };
-}
+var yahoo = require("../lib/providers/yahoo");
+var calendar = require("../lib/calendar-data");
 
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -36,7 +15,8 @@ module.exports = async function handler(req, res) {
     if (!universe.isSupported(symbol)) {
       return res.status(400).json({ ok: false, error: "UNSUPPORTED_SYMBOL", allowed: universe.listSymbols() });
     }
-    var primary = await fetchYahoo(symbol, tf);
+    var meta = universe.get(symbol);
+    var primary = await yahoo.fetchChart(meta.yahoo, tf);
     if (!primary.ok || primary.candles.length < 30) {
       return res.status(200).json({
         ok: false,
@@ -44,26 +24,40 @@ module.exports = async function handler(req, res) {
         detail: primary.error,
         symbol: symbol,
         tf: tf,
-        note: "No reliable candles — not advertised as tradeable for this scan"
+        note: "No reliable candles"
       });
     }
-    var h1 = tf === "H1" ? primary : await fetchYahoo(symbol, "H1");
-    var m15 = await fetchYahoo(symbol, "M15");
-    var h4 = await fetchYahoo(symbol, "H4");
+    if (primary.stale) {
+      return res.status(200).json({
+        ok: false,
+        error: "STALE_DATA",
+        detail: "Last bar age " + primary.ageSec + "s",
+        symbol: symbol,
+        tf: tf
+      });
+    }
+    var h1 = tf === "H1" ? primary : await yahoo.fetchChart(meta.yahoo, "H1");
+    var m15 = await yahoo.fetchChart(meta.yahoo, "M15");
+    var h4 = await yahoo.fetchChart(meta.yahoo, "H4");
     var signal = signalEngine.buildSignal({
       symbol: symbol,
       h4Candles: h4.ok ? h4.candles : h1.ok ? h1.candles : primary.candles,
       h1Candles: h1.ok ? h1.candles : primary.candles,
       m15Candles: m15.ok ? m15.candles : primary.candles
     });
-    var meta = universe.get(symbol);
+    var warnings = calendar.highImpactNear(symbol, 24);
+    if (warnings.length && signal.decision !== "NO_TRADE") {
+      signal.highImpactWarning = true;
+      signal.newsWarnings = warnings;
+      signal.confluences = (signal.confluences || []).concat(["High-impact event within 24h"]);
+    }
     return res.status(200).json({
       ok: true,
       symbol: symbol,
-      name: meta ? meta.name : symbol,
-      category: meta ? meta.category : null,
+      name: meta.name,
+      category: meta.category,
       tf: tf,
-      source: primary.source,
+      source: primary.provider,
       feed: primary.feed,
       note: "Reference / delayed-capable public feed — confirm on broker",
       candleCount: primary.candles.length,

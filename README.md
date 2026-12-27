@@ -2,43 +2,49 @@
 
 Multi-asset **signal-only** intelligence platform (research / paper signals).
 
-## Architecture audit (Phase 1 complete)
+**Repo:** https://github.com/BLESSING1-AI/aetherx-terminal  
+**Branch:** `main`
 
-| Area | Before | After |
-|------|--------|--------|
-| Strategy | One universal scorer for all symbols | Modular registry: SMC, Trend, Mean reversion, Session, Volatility, CRT |
-| Selection | Same logic everywhere | Regime classifier + asset-class / symbol profiles |
-| Universe | FX / metals / crypto / indices / energy | + liquid stocks (AAPL, MSFT, NVDA, TSLA, AMZN) |
-| Signals | Basic BUY/SELL/NO_TRADE | Full payload: strategy, regime, RR ladder, expiry, invalidation, research flag |
-| Execution | Disabled | Still **disabled** — signal-only |
-| Secrets | Server env only | Unchanged — never on frontend |
+## What’s live (Phases 1–4)
 
-## Data
+| Phase | Delivered |
+|-------|-----------|
+| 1 | Strategy registry (SMC, Trend, MR, Session, Volatility, CRT), regime classifier, symbol profiles |
+| 2 | Signals filters, detail drawer, per-symbol settings, local history, `/api/signals` |
+| 3 | Research backtest `/api/backtest`, Performance panel |
+| 4 | Calendar `/api/calendar`, health `/api/health`, Dashboard, full nav, stale-data rejection |
 
-- Provider: Yahoo public charts (reference / may be delayed)
-- Optional Twelve / Coinbase where configured on host
-- No signal if candles missing or unreliable
+## UI navigation
 
-## Strategy status
+- **Home** — overview, latest signals, calendar, health  
+- **Watch** — search / add / remove, per-symbol settings  
+- **Signals** — scan watchlist, filters, detail drawer  
+- **Chart** — Lightweight Charts + analyze  
+- **More** — Strategies, News, Performance (backtest), Risk & Settings  
 
-All strategies are **`researchOnly: true`**.  
-Do **not** treat scores as proof of profitability.  
-Promotion requires min sample size, walk-forward / OOS tests, costs (spread, slip).
+## APIs
+
+- `GET /api/price?symbol=XAUUSD,BTCUSD`
+- `GET /api/chart-analysis?symbol=XAUUSD&tf=H1`
+- `GET /api/strategies`
+- `GET|POST /api/signals`
+- `GET /api/backtest?symbol=XAUUSD&strategy=trend`
+- `GET /api/calendar`
+- `GET /api/health`
 
 ## Defaults
 
-- Min confidence: **75 / 100** (per profile)
-- Min RR: **1.8**
-- Signal expiry: **12h** (profile)
+- Min confidence **75** · Min RR **1.8** · Expiry **12h**  
+- All strategies **`researchOnly`**  
+- **No** broker execution  
 
 ## Deploy
 
-Vercel → Import `BLESSING1-AI/aetherx-terminal` → branch `main`.
+Vercel → Import this repo → Production branch **`main`** → Redeploy.  
+Hard-refresh the site after deploy.
 
-## Roadmap (next phases)
+## Honest limits
 
-2. Per-symbol settings persistence + signal history store  
-3. Backtest / forward-test harness with costs  
-4. News calendar + high-impact filter  
-5. Full dashboard nav (Performance, News, Settings)  
-6. Provider abstraction + multi-provider failover  
+- Backtest stats are **illustrative**, not a live track record  
+- Calendar times are **reference anchors** — confirm officially  
+- Serverless signal memory is ephemeral; browser storage holds your history  
